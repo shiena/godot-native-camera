@@ -21,6 +21,8 @@
 
 - (NSInteger)rotation;
 
+- (BOOL)isDepthEnabled;
+
 - (BOOL)isGrayscale;
 
 - (BOOL)isMirrorHorizontal;

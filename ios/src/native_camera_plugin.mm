@@ -26,6 +26,9 @@ void NativeCameraPlugin::_bind_methods() {
 
 	ADD_SIGNAL(MethodInfo(CAMERA_PERMISSION_GRANTED_SIGNAL));
 	ADD_SIGNAL(MethodInfo(CAMERA_PERMISSION_DENIED_SIGNAL));
+	ADD_SIGNAL(MethodInfo("depth_frame_available", PropertyInfo(Variant::PACKED_FLOAT32_ARRAY, "samples"),
+			PropertyInfo(Variant::INT, "width"), PropertyInfo(Variant::INT, "height")));
+	ADD_SIGNAL(MethodInfo("depth_unavailable"));
 	ADD_SIGNAL(MethodInfo(FRAME_AVAILABLE_SIGNAL, PropertyInfo(Variant::DICTIONARY, "frame_info")));
 }
 
@@ -68,6 +71,16 @@ NativeCameraPlugin::NativeCameraPlugin() {
 		swiftCamera = [[NativeCamera alloc] init];
 
 		// Setup Swift callbacks
+		swiftCamera.onDepthFrame = ^(NSData *data, NSInteger width, NSInteger height) {
+			if (!instance) return;
+			PackedFloat32Array samples;
+			samples.resize(data.length / sizeof(float));
+			memcpy(samples.ptrw(), data.bytes, data.length);
+			instance->emit_signal("depth_frame_available", samples, (int)width, (int)height);
+		};
+		swiftCamera.onDepthUnavailable = ^{
+			if (instance) instance->emit_signal("depth_unavailable");
+		};
 		swiftCamera.onFrameAvailable = ^(FrameInfo *info) {
 			FrameInfoWrapper *wrapper = [[FrameInfoWrapper alloc] initWithFrameInfo:info];
 			instance->emit_signal(FRAME_AVAILABLE_SIGNAL, [wrapper buildRawData]);

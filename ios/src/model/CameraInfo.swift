@@ -8,6 +8,9 @@ import Foundation
 @objc public final class CameraInfo: NSObject {
 	@objc let id: String
 	@objc let device: AVCaptureDevice
+	@objc var supportsDepth: Bool {
+		device.formats.contains { !$0.supportedDepthDataFormats.isEmpty }
+	}
 	@objc let outputSizes: [FrameSize]
 
 	/// The clockwise angle in degrees (0, 90, 180, or 270) that the camera

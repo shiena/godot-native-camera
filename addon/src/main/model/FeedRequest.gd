@@ -114,5 +114,10 @@ func set_auto_upright(a_value: bool) -> FeedRequest:
 	return self
 
 
+func set_depth_enabled(enabled: bool) -> FeedRequest:
+	_data["depth_enabled"] = enabled
+	return self
+
+
 func get_raw_data() -> Dictionary:
 	return _data

@@ -24,6 +24,11 @@ func is_front_facing() -> bool:
 	return _data[DATA_IS_FRONT_FACING_PROPERTY] if _data.has(DATA_IS_FRONT_FACING_PROPERTY) else false
 
 
+## Whether this device advertises a live depth format on iOS.
+func supports_depth() -> bool:
+	return _data.get("supports_depth", false)
+
+
 func get_output_sizes() -> Array[FrameSize]:
 	var __sizes: Array[FrameSize] = []
 

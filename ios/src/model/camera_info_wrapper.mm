@@ -29,6 +29,8 @@ static String const kSensorOrientationProperty = "sensor_orientation";
 	bool is_front_facing = (self.cameraInfo.device.position == AVCaptureDevicePositionFront);
 	dict[kIsFrontFacingProperty] = is_front_facing;
 
+	dict["supports_depth"] = (bool)self.cameraInfo.supportsDepth;
+
 	Array dictArray = Array();
 
 	for (FrameSize *frameSize in self.cameraInfo.outputSizes) {

@@ -6,7 +6,12 @@ import AVFoundation
 import Foundation
 import UIKit
 
-@objc public class NativeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+@objc public class NativeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureDepthDataOutputDelegate {
+
+	@objc public var onDepthFrame: ((Data, Int, Int) -> Void)?
+	@objc public var onDepthUnavailable: (() -> Void)?
+	private weak var depthOutput: AVCaptureDepthDataOutput?
+	private var depthFrameCounter = 0
 
 	@objc public var onFrameAvailable: ((FrameInfo) -> Void)?
 	@objc public var onPermissionResult: ((Bool) -> Void)?
@@ -62,8 +67,13 @@ import UIKit
 	}
 
 	@objc public func getCameras() -> [CameraInfo] {
+		var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .builtInTrueDepthCamera,
+				.builtInDualCamera, .builtInDualWideCamera, .builtInTripleCamera]
+		if #available(iOS 15.4, *) {
+			types.append(.builtInLiDARDepthCamera)
+		}
 		let discoverySession = AVCaptureDevice.DiscoverySession(
-			deviceTypes: [.builtInWideAngleCamera],
+			deviceTypes: types,
 			mediaType: .video,
 			position: .unspecified
 		)
@@ -129,18 +139,26 @@ import UIKit
 			// Store the request and reset counter
 			self.frameRequest = request
 			self.frameCounter = 0
+			self.depthFrameCounter = 0
+			self.depthOutput = nil
 
 			let session = AVCaptureSession()
 			session.beginConfiguration()
 
 			guard let device = AVCaptureDevice(uniqueID: request.cameraId()),
-				let input = try? AVCaptureDeviceInput(device: device) else { return }
+				let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+				session.commitConfiguration()
+				if request.isDepthEnabled() {
+					DispatchQueue.main.async { self.onDepthUnavailable?() }
+				}
+				return
+			}
 
 			// Cache the lens position so computeUprightRotation() can apply the
 			// correct formula without touching the device object on every frame.
 			self.isFrontFacingCamera = (device.position == .front)
 
-			if session.canAddInput(input) { session.addInput(input) }
+			session.addInput(input)
 
 			let output = AVCaptureVideoDataOutput()
 			output.videoSettings = [
@@ -152,6 +170,9 @@ import UIKit
 				session.addOutput(output)
 			}
 
+			if request.isDepthEnabled() && !self.configureDepth(device: device, session: session, request: request) {
+				DispatchQueue.main.async { self.onDepthUnavailable?() }
+			}
 			session.commitConfiguration()
 			session.startRunning()
 			self.captureSession = session
@@ -159,11 +180,65 @@ import UIKit
 		}
 	}
 
+	private func configureDepth(device: AVCaptureDevice, session: AVCaptureSession, request: FrameRequest) -> Bool {
+		let formats = device.formats.filter { !$0.supportedDepthDataFormats.isEmpty }
+		let preferred = formats.first {
+			let size = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+			return Int(size.width) == request.width() && Int(size.height) == request.height()
+		}
+		guard let format = preferred ?? formats.first,
+				let depthFormat = format.supportedDepthDataFormats.last else { return false }
+
+		do {
+			try device.lockForConfiguration()
+			device.activeFormat = format
+			device.activeDepthDataFormat = depthFormat
+			device.unlockForConfiguration()
+		} catch {
+			return false
+		}
+
+		let output = AVCaptureDepthDataOutput()
+		guard session.canAddOutput(output) else { return false }
+		session.addOutput(output)
+		guard let connection = output.connection(with: .depthData) else {
+			session.removeOutput(output)
+			return false
+		}
+		connection.isEnabled = true
+		output.alwaysDiscardsLateDepthData = true
+		output.setDelegate(self, callbackQueue: sessionQueue)
+		depthOutput = output
+		return true
+	}
+
+	public func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depthData: AVDepthData,
+			timestamp: CMTime, connection: AVCaptureConnection) {
+		guard output === depthOutput, let request = frameRequest else { return }
+		depthFrameCounter += 1
+		guard depthFrameCounter % (max(0, request.framesToSkip()) + 1) == 0 else { return }
+
+		let map = depthData.converting(toDepthDataType: kCVPixelFormatType_DepthFloat32).depthDataMap
+		guard CVPixelBufferLockBaseAddress(map, .readOnly) == kCVReturnSuccess else { return }
+		defer { CVPixelBufferUnlockBaseAddress(map, .readOnly) }
+		guard let base = CVPixelBufferGetBaseAddress(map) else { return }
+		let width = CVPixelBufferGetWidth(map)
+		let height = CVPixelBufferGetHeight(map)
+		let stride = CVPixelBufferGetBytesPerRow(map)
+		let rowBytes = width * MemoryLayout<Float>.size
+		var samples = Data(capacity: rowBytes * height)
+		for row in 0..<height {
+			samples.append(base.advanced(by: row * stride).assumingMemoryBound(to: UInt8.self), count: rowBytes)
+		}
+		DispatchQueue.main.async { self.onDepthFrame?(samples, width, height) }
+	}
+
 	@objc public func stop() {
 		sessionQueue.async {
 			self.captureSession?.stopRunning()
 			self.captureSession = nil
 			self.videoOutput = nil
+			self.depthOutput = nil
 		}
 
 		// Mirror the main-thread setup from start().

@@ -82,6 +82,15 @@ static Dictionary make_front_camera_auto_upright_dict() {
 
 @implementation FrameRequestTests
 
+- (void)testDepthCaptureRequiresOptIn {
+	Dictionary raw;
+	FrameRequest *request = [[FrameRequest alloc] initWithRawData:&raw];
+	XCTAssertFalse([request isDepthEnabled]);
+	raw[String("depth_enabled")] = true;
+	request = [[FrameRequest alloc] initWithRawData:&raw];
+	XCTAssertTrue([request isDepthEnabled]);
+}
+
 // MARK: - Full dictionary
 
 - (void)test_cameraId_fullDict_returnsCorrectString {

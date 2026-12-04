@@ -6,6 +6,10 @@
 @icon("icon.png")
 class_name NativeCamera extends Node
 
+## Raw depth in sensor coordinates, independent of RGB frame transformations and timing.
+## Samples are row-major Float32 values in meters. Invalid samples can be NaN.
+signal depth_frame_available(samples: PackedFloat32Array, width: int, height: int)
+signal depth_unavailable
 signal camera_permission_granted
 signal camera_permission_denied
 signal frame_available(a_info: FrameInfo)
@@ -74,6 +78,9 @@ func _update_plugin() -> void:
 func _connect_signals() -> void:
 	_plugin_singleton.connect("camera_permission_granted", _on_camera_permission_granted)
 	_plugin_singleton.connect("camera_permission_denied", _on_camera_permission_denied)
+	if _plugin_singleton.has_signal("depth_frame_available"):
+		_plugin_singleton.connect("depth_frame_available", depth_frame_available.emit)
+		_plugin_singleton.connect("depth_unavailable", depth_unavailable.emit)
 	_plugin_singleton.connect("frame_available", _on_frame_available)
 
 

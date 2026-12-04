@@ -54,6 +54,10 @@ static String const kAutoUprightProperty = "auto_upright";
 	return self.rawData.has(kRotationProperty) ? (NSInteger)self.rawData[kRotationProperty].operator int64_t() : 0;
 }
 
+- (BOOL)isDepthEnabled {
+	return (bool)self.rawData.get("depth_enabled", false);
+}
+
 - (BOOL)isGrayscale {
 	return self.rawData.has(kIsGrayscaleProperty) ? (BOOL)self.rawData[kIsGrayscaleProperty] : NO;
 }

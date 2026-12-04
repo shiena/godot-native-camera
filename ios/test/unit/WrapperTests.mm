@@ -365,12 +365,15 @@ static CameraInfo *make_camera_info_without_device(NSString *cameraId,
     XCTAssertEqual(dict_get_int(first, String("height")), 240);
 }
 
-- (void)test_buildRawData_exactlyFourKeys {
+- (void)test_buildRawData_includesDepthCapability {
     AVCaptureDevice *dev = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
     if (!dev) { XCTSkip(@"No camera available on this host"); }
     CameraInfo *info = [[CameraInfo alloc] initWithId:@"id" device:dev
                                           outputSizes:@[] sensorOrientation:90];
-    XCTAssertEqual([[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData.size(), 4);
+    Dictionary data = [[CameraInfoWrapper alloc] initWithCameraInfo:info].buildRawData;
+    XCTAssertDictHasKey(data, String("supports_depth"));
+    XCTAssertEqual((bool)data[String("supports_depth")], (bool)info.supportsDepth);
+    XCTAssertEqual(data.size(), 5);
 }
 
 @end
