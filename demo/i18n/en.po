@@ -16,7 +16,13 @@ msgid "DRIBBLE_REAR_CAMERA"
 msgstr "Hold your hand over the rear camera. Playing with the screen facing up requires a front-facing depth camera."
 
 msgid "CAMERA_PERMISSION_REQUIRED"
-msgstr "Allow camera access in your device settings."
+msgstr "Camera access is off. Allow it to play. If no prompt appears, enable Camera in the app’s settings."
 
 msgid "CAMERA_DEPTH_UNAVAILABLE"
 msgstr "Depth data is unavailable. Stop the camera and try again."
+
+msgid "CAMERA_PERMISSION_REASON"
+msgstr "Air Dribble uses the camera to measure how close your hand is. Allow camera access to play."
+
+msgid "CAMERA_ALLOW"
+msgstr "Allow camera access"

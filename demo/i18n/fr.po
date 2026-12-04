@@ -16,7 +16,13 @@ msgid "DRIBBLE_REAR_CAMERA"
 msgstr "Placez la main devant la caméra arrière. Pour jouer avec l’écran vers le haut, il faut une caméra de profondeur à l’avant."
 
 msgid "CAMERA_PERMISSION_REQUIRED"
-msgstr "Autorisez l’accès à la caméra dans les réglages de votre appareil."
+msgstr "L’accès à la caméra est désactivé. Si aucune demande ne s’affiche, autorisez la caméra dans les réglages de l’application."
 
 msgid "CAMERA_DEPTH_UNAVAILABLE"
 msgstr "Les données de profondeur sont indisponibles. Arrêtez la caméra, puis réessayez."
+
+msgid "CAMERA_PERMISSION_REASON"
+msgstr "Air Dribble utilise la caméra pour mesurer la distance de votre main. Autorisez son accès pour jouer."
+
+msgid "CAMERA_ALLOW"
+msgstr "Autoriser la caméra"

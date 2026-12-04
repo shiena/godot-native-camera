@@ -16,7 +16,13 @@ msgid "DRIBBLE_REAR_CAMERA"
 msgstr "背面カメラに手をかざしてください。画面を上にして遊ぶには、前面の深度対応カメラが必要です。"
 
 msgid "CAMERA_PERMISSION_REQUIRED"
-msgstr "カメラへのアクセスを許可してください。端末の設定から変更できます。"
+msgstr "カメラへのアクセスがオフです。許可画面が出ない場合は、端末の設定でこのアプリのカメラを許可してください。"
 
 msgid "CAMERA_DEPTH_UNAVAILABLE"
 msgstr "深度を取得できませんでした。撮影を停止して、もう一度お試しください。"
+
+msgid "CAMERA_PERMISSION_REASON"
+msgstr "手までの距離を測るためにカメラを使います。遊ぶにはカメラへのアクセスを許可してください。"
+
+msgid "CAMERA_ALLOW"
+msgstr "カメラを許可"

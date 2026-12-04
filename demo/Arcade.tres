@@ -1,0 +1,39 @@
+[gd_resource type="Theme" format=3]
+
+[sub_resource type="SystemFont" id="Display"]
+font_names = PackedStringArray("Barlow Condensed", "Arial", "Roboto")
+font_weight = 900
+font_italic = true
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+bg_color = Color(0.37, 0.28, 0.60, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+content_margin_left = 14.0
+content_margin_right = 14.0
+content_margin_top = 8.0
+content_margin_bottom = 8.0
+border_width_bottom = 3
+border_color = Color(0.25, 0.19, 0.45, 1)
+
+[sub_resource type="StyleBoxFlat" id="Pressed"]
+bg_color = Color(0.48, 0.32, 0.63, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+content_margin_left = 14.0
+content_margin_right = 14.0
+content_margin_top = 8.0
+content_margin_bottom = 8.0
+
+[resource]
+GameTitle/base_type = &"Label"
+GameTitle/fonts/font = SubResource("Display")
+Button/styles/normal = SubResource("Button")
+Button/styles/hover = SubResource("Pressed")
+Button/styles/pressed = SubResource("Pressed")
+OptionButton/styles/normal = SubResource("Button")
+Label/colors/font_color = Color(1, 0.96, 0.87, 1)

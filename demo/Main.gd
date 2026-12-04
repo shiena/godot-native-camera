@@ -21,13 +21,10 @@ extends Node
 @onready var start_camera_button := %StartButton as Button
 @onready var stop_camera_button := %StopButton as Button
 @onready var _label := %RichTextLabel as RichTextLabel
-@onready var _android_texture_rect := %AndroidTextureRect as TextureRect
-@onready var _ios_texture_rect := %iOSTextureRect as TextureRect
 
 var _cameras: Dictionary[String, CameraInfo]
 var _camera_texture: ImageTexture = null
 
-var _active_texture_rect: TextureRect
 
 
 const Dribble := preload("res://Dribble.gd")
@@ -37,6 +34,8 @@ var game := Dribble.new()
 @onready var score: Label = %DribbleScore
 @onready var notice: Label = %CameraNotice
 var _has_depth := false
+var _permission_pending := false
+var _permission_granted := false
 var _depth_active := false
 var _court := preload("res://DribbleView.gd").new()
 
@@ -50,23 +49,39 @@ func _ready() -> void:
 	camera_texture_rect.add_child(_court)
 	_court.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_court.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_court.hide()
+	_court.height_ratio = 0.53
 	camera_node.depth_frame_available.connect(_on_depth_frame)
 	camera_node.depth_unavailable.connect(_on_depth_unavailable)
-	if OS.has_feature("ios"):
-		_android_texture_rect.hide()
-		_active_texture_rect = _ios_texture_rect
-	else:
-		_ios_texture_rect.hide()
-		_active_texture_rect = _android_texture_rect
-
 	if camera_node.has_camera_permission():
 		_on_native_camera_camera_permission_granted()
 	else:
+		_set_notice("CAMERA_PERMISSION_REASON")
 		request_permission_button.disabled = false
+		if OS.has_feature("ios") or OS.has_feature("android"):
+			_on_permission_button_pressed.call_deferred()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		_refresh_camera_permission.call_deferred()
+
+
+func _refresh_camera_permission() -> void:
+	var granted := camera_node.has_camera_permission()
+	if granted and not _permission_granted:
+		_on_native_camera_camera_permission_granted()
+	elif not granted and _permission_granted:
+		if not stop_camera_button.disabled:
+			_on_stop_button_pressed()
+		_on_native_camera_camera_permission_denied()
+		_set_notice("CAMERA_PERMISSION_REASON")
+		_on_permission_button_pressed()
 
 
 func _on_permission_button_pressed() -> void:
+	if _permission_pending or _permission_granted:
+		return
+	_permission_pending = true
 	request_permission_button.disabled = true
 	camera_node.request_camera_permission()
 
@@ -186,7 +201,10 @@ func _on_start_button_pressed() -> void:
 
 func _on_stop_button_pressed() -> void:
 	_depth_active = false
-	_court.hide()
+	_court.visible = true
+	_court.height_ratio = 0.53
+	_court.squash = 0.0
+	_court.queue_redraw()
 	mode.hide()
 	score.hide()
 	start_camera_button.disabled = false
@@ -211,12 +229,26 @@ func _on_native_camera_frame_available(a_info: FrameInfo) -> void:
 
 
 func _on_native_camera_camera_permission_granted() -> void:
+	_permission_pending = false
+	if _permission_granted:
+		return
+	_permission_granted = true
+	request_permission_button.hide()
 	_print_to_screen("Camera permission granted")
 	get_cameras_button.disabled = false
 	_on_get_button_pressed()
 
 
 func _on_native_camera_camera_permission_denied() -> void:
+	_permission_pending = false
+	_permission_granted = false
+	get_cameras_button.disabled = true
+	start_camera_button.disabled = true
+	stop_camera_button.disabled = true
+	cameras_option_button.clear()
+	_cameras.clear()
+	facing_label.text = ""
+	request_permission_button.show()
 	_set_notice("CAMERA_PERMISSION_REQUIRED")
 	_print_to_screen("Camera permission denied")
 	request_permission_button.disabled = false
