@@ -193,6 +193,12 @@ size_flags_horizontal = 4
 disabled = true
 text = "Stop"
 
+[node name="CameraNotice" type="Label" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
 [node name="DribbleMode" type="OptionButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC"]
 unique_name_in_owner = true
 layout_mode = 2

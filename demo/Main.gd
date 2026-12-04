@@ -35,6 +35,8 @@ const Dribble := preload("res://Dribble.gd")
 var game := Dribble.new()
 @onready var mode: OptionButton = %DribbleMode
 @onready var score: Label = %DribbleScore
+@onready var notice: Label = %CameraNotice
+var _has_depth := false
 var _depth_active := false
 var _court := preload("res://DribbleView.gd").new()
 
@@ -59,7 +61,7 @@ func _ready() -> void:
 		_active_texture_rect = _android_texture_rect
 
 	if camera_node.has_camera_permission():
-		get_cameras_button.disabled = false
+		_on_native_camera_camera_permission_granted()
 	else:
 		request_permission_button.disabled = false
 
@@ -70,7 +72,14 @@ func _on_permission_button_pressed() -> void:
 
 
 func _on_get_button_pressed() -> void:
-	var __cameras_array = camera_node.get_all_cameras()
+	_show_cameras(camera_node.get_all_cameras())
+
+
+func _show_cameras(__cameras_array: Array[CameraInfo]) -> void:
+	_cameras.clear()
+	cameras_option_button.clear()
+	_has_depth = false
+	var preferred := 0
 	for __camera_info in __cameras_array:
 		_cameras[__camera_info.get_camera_id()] = __camera_info
 		_print_to_screen(
@@ -86,14 +95,25 @@ func _on_get_button_pressed() -> void:
 		_print_to_screen("Available output sizes:")
 		for __size: FrameSize in __camera_info.get_output_sizes():
 			_print_to_screen("[%d,%d]" % [__size.get_width(), __size.get_height()])
+		if __camera_info.supports_depth():
+			if not _has_depth or __camera_info.is_front_facing():
+				preferred = cameras_option_button.item_count
+			_has_depth = true
 		cameras_option_button.add_item(__camera_info.get_camera_id())
 
-	if not __cameras_array.is_empty():
-		_update_selected_camera_info(cameras_option_button.get_item_text(0))
+	start_camera_button.disabled = _cameras.is_empty()
+	stop_camera_button.disabled = true
+	if _cameras.is_empty():
+		facing_label.text = ""
+		_set_notice("カメラを検出できませんでした。カメラへのアクセスを確認し、再検索してください。")
+	else:
+		cameras_option_button.select(preferred)
+		_update_selected_camera_info(cameras_option_button.get_item_text(preferred))
 
-	if not _cameras.is_empty():
-		start_camera_button.disabled = false
-		stop_camera_button.disabled = false
+
+func _set_notice(message: String) -> void:
+	notice.text = message
+	notice.visible = not message.is_empty()
 
 
 func _on_cameras_ob_item_selected(index: int) -> void:
@@ -103,6 +123,14 @@ func _on_cameras_ob_item_selected(index: int) -> void:
 func _update_selected_camera_info(camera_id: String) -> void:
 	if _cameras.has(camera_id):
 		var __selected_camera: CameraInfo = _cameras[camera_id]
+		if not _has_depth:
+			_set_notice("この端末では深度対応カメラを利用できないため、ドリブルをプレイできません。")
+		elif not __selected_camera.supports_depth():
+			_set_notice("ドリブルを遊ぶには、深度対応カメラを選んでください。")
+		elif not __selected_camera.is_front_facing():
+			_set_notice("背面カメラに手をかざしてください。画面を上にして遊ぶには、前面の深度対応カメラが必要です。")
+		else:
+			_set_notice("")
 		if __selected_camera.supports_depth():
 			frame_skip_slider.value = 0
 		if __selected_camera.is_front_facing():
@@ -131,6 +159,8 @@ func _on_start_button_pressed() -> void:
 	score.visible = _depth_active
 	game.reset(mode.selected == 1)
 	start_camera_button.disabled = true
+	stop_camera_button.disabled = false
+	get_cameras_button.disabled = true
 	cameras_option_button.disabled = true
 	camera_node.start(
 		(
@@ -160,6 +190,8 @@ func _on_stop_button_pressed() -> void:
 	mode.hide()
 	score.hide()
 	start_camera_button.disabled = false
+	stop_camera_button.disabled = true
+	get_cameras_button.disabled = false
 	cameras_option_button.disabled = false
 	camera_node.stop()
 	# Clear the texture visually so we know it stopped
@@ -181,9 +213,11 @@ func _on_native_camera_frame_available(a_info: FrameInfo) -> void:
 func _on_native_camera_camera_permission_granted() -> void:
 	_print_to_screen("Camera permission granted")
 	get_cameras_button.disabled = false
+	_on_get_button_pressed()
 
 
 func _on_native_camera_camera_permission_denied() -> void:
+	_set_notice("カメラへのアクセスを許可してください。端末の設定から変更できます。")
 	_print_to_screen("Camera permission denied")
 	request_permission_button.disabled = false
 
@@ -222,6 +256,7 @@ func _on_depth_unavailable() -> void:
 	_court.hide()
 	mode.hide()
 	score.hide()
+	_set_notice("深度を取得できませんでした。撮影を停止して、もう一度お試しください。")
 	_print_to_screen("Depth unavailable for this camera.", true)
 
 
