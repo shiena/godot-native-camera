@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "CAMERA_NOT_FOUND"
+msgstr "Aucune caméra détectée. Vérifiez que l’application a accès à la caméra, puis relancez la recherche."
+
+msgid "DRIBBLE_DEPTH_UNSUPPORTED"
+msgstr "Cet appareil ne dispose d’aucune caméra de profondeur utilisable pour jouer au dribble."
+
+msgid "DRIBBLE_SELECT_DEPTH_CAMERA"
+msgstr "Sélectionnez une caméra de profondeur pour jouer au dribble."
+
+msgid "DRIBBLE_REAR_CAMERA"
+msgstr "Placez la main devant la caméra arrière. Pour jouer avec l’écran vers le haut, il faut une caméra de profondeur à l’avant."
+
+msgid "CAMERA_PERMISSION_REQUIRED"
+msgstr "Autorisez l’accès à la caméra dans les réglages de votre appareil."
+
+msgid "CAMERA_DEPTH_UNAVAILABLE"
+msgstr "Les données de profondeur sont indisponibles. Arrêtez la caméra, puis réessayez."

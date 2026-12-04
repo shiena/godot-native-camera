@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "CAMERA_NOT_FOUND"
+msgstr "未检测到摄像头。请检查相机权限，然后重新搜索。"
+
+msgid "DRIBBLE_DEPTH_UNSUPPORTED"
+msgstr "此设备没有可用的深度摄像头，无法进行运球游戏。"
+
+msgid "DRIBBLE_SELECT_DEPTH_CAMERA"
+msgstr "请选择深度摄像头以开始运球游戏。"
+
+msgid "DRIBBLE_REAR_CAMERA"
+msgstr "请将手掌放在后置摄像头前。要让屏幕朝上进行游戏，需要使用前置深度摄像头。"
+
+msgid "CAMERA_PERMISSION_REQUIRED"
+msgstr "请在设备设置中允许访问相机。"
+
+msgid "CAMERA_DEPTH_UNAVAILABLE"
+msgstr "无法获取深度数据。请先停止拍摄，然后重试。"
