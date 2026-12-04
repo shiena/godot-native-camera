@@ -193,6 +193,14 @@ size_flags_horizontal = 4
 disabled = true
 text = "Stop"
 
+[node name="DribbleMode" type="OptionButton" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DribbleScore" type="Label" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC"]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="CameraTextureRect" type="TextureRect" parent="CanvasLayer/MainContainer/VBoxContainer/CameraHBC/CameraVBC" unique_id=1249466783]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 250)

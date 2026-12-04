@@ -30,16 +30,21 @@ var _camera_texture: ImageTexture = null
 var _active_texture_rect: TextureRect
 
 
-const FULL_PRESS_METERS := 0.15
-const RELEASE_METERS := 0.45
+const Dribble := preload("res://Dribble.gd")
 
-var _target_press := 0.0
-var _last_depth_ms := 0
+var game := Dribble.new()
+@onready var mode: OptionButton = %DribbleMode
+@onready var score: Label = %DribbleScore
 var _depth_active := false
 var _ball := Polygon2D.new()
 
 
 func _ready() -> void:
+	mode.add_item("Easy")
+	mode.add_item("Advanced")
+	mode.item_selected.connect(_on_mode_selected)
+	mode.hide()
+	score.hide()
 	var circle := PackedVector2Array()
 	for i in range(64):
 		circle.append(Vector2.RIGHT.rotated(TAU * i / 64.0) * 32.0)
@@ -125,8 +130,11 @@ func _on_start_button_pressed() -> void:
 	var __camera_id: String = cameras_option_button.get_item_text(cameras_option_button.get_selected_id())
 	_depth_active = _cameras[__camera_id].supports_depth()
 	_ball.visible = _depth_active
-	_ball.scale = Vector2.ONE
-	_target_press = 0.0
+	mode.visible = _depth_active
+	score.visible = _depth_active
+	game.reset(mode.selected == 1)
+	start_camera_button.disabled = true
+	cameras_option_button.disabled = true
 	camera_node.start(
 		(
 			camera_node
@@ -152,6 +160,10 @@ func _on_start_button_pressed() -> void:
 func _on_stop_button_pressed() -> void:
 	_depth_active = false
 	_ball.hide()
+	mode.hide()
+	score.hide()
+	start_camera_button.disabled = false
+	cameras_option_button.disabled = false
 	camera_node.stop()
 	# Clear the texture visually so we know it stopped
 	camera_texture_rect.texture = null
@@ -205,27 +217,35 @@ func _print_to_screen(a_message: String, a_is_error: bool = false) -> void:
 func _on_depth_frame(samples: PackedFloat32Array, width: int, height: int) -> void:
 	if not _depth_active:
 		return
-	var distance := _center_distance_meters(samples, width, height)
-	if is_finite(distance):
-		_last_depth_ms = Time.get_ticks_msec()
-		_target_press = clampf(inverse_lerp(RELEASE_METERS, FULL_PRESS_METERS, distance), 0.0, 1.0)
+	game.sample(_center_distance_meters(samples, width, height), Time.get_ticks_usec())
 
 
 func _on_depth_unavailable() -> void:
 	_depth_active = false
 	_ball.hide()
+	mode.hide()
+	score.hide()
 	_print_to_screen("Depth unavailable for this camera.", true)
 
 
-func _process(delta: float) -> void:
+func _on_mode_selected(index: int) -> void:
+	game.reset(index == 1)
+
+
+func _physics_process(delta: float) -> void:
 	if not _depth_active:
 		return
-	if Time.get_ticks_msec() - _last_depth_ms > 350:
-		_target_press = 0.0
-	var height_scale := 1.0 - 0.55 * _target_press
-	var target := Vector2(1.0 / height_scale, height_scale)
-	_ball.position = camera_texture_rect.size * 0.5
-	_ball.scale = _ball.scale.lerp(target, 1.0 - exp(-14.0 * delta))
+	var impact := game.step(delta)
+	if impact > 0.0:
+		Input.vibrate_handheld(roundi(lerpf(15.0, 45.0, impact)), impact)
+	var squash := 1.0 - game.squash
+	_ball.scale = Vector2(1.0 / squash, squash)
+	var radius := 32.0 * squash
+	var area := camera_texture_rect.size
+	_ball.position = Vector2(area.x * 0.5, lerpf(area.y - radius, radius, game.height))
+	score.text = "Streak: %d" % game.streak
+	if game.waiting:
+		score.text += "  ·  Push to start"
 
 
 ## Estimates the distance to an object held at the center of the lens.
