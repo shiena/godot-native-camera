@@ -205,7 +205,7 @@ func _print_to_screen(a_message: String, a_is_error: bool = false) -> void:
 func _on_depth_frame(samples: PackedFloat32Array, width: int, height: int) -> void:
 	if not _depth_active:
 		return
-	var distance := NativeCamera.center_distance_meters(samples, width, height)
+	var distance := _center_distance_meters(samples, width, height)
 	if is_finite(distance):
 		_last_depth_ms = Time.get_ticks_msec()
 		_target_press = clampf(inverse_lerp(RELEASE_METERS, FULL_PRESS_METERS, distance), 0.0, 1.0)
@@ -226,3 +226,28 @@ func _process(delta: float) -> void:
 	var target := Vector2(1.0 / height_scale, height_scale)
 	_ball.position = camera_texture_rect.size * 0.5
 	_ball.scale = _ball.scale.lerp(target, 1.0 - exp(-14.0 * delta))
+
+
+## Estimates the distance to an object held at the center of the lens.
+## Returns NAN if fewer than half the samples in the central fifth are valid.
+## The result is in meters and includes any surface in that area.
+static func _center_distance_meters(samples: PackedFloat32Array, width: int, height: int) -> float:
+	if width < 5 or height < 5 or samples.size() != width * height:
+		return NAN
+
+	var distances := PackedFloat32Array()
+	for row in range(5):
+		var y := int(height * (0.42 + row * 0.04))
+		for column in range(5):
+			var x := int(width * (0.42 + column * 0.04))
+			var distance := samples[y * width + x]
+			if is_finite(distance) and distance > 0.0:
+				distances.append(distance)
+
+	if distances.size() < 13:
+		return NAN
+	distances.sort()
+	var middle := distances.size() >> 1
+	if distances.size() % 2 == 0:
+		return (distances[middle - 1] + distances[middle]) * 0.5
+	return distances[middle]
