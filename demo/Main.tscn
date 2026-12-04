@@ -41,6 +41,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="GameTitle" type="Label" parent="CanvasLayer/Page/MainContainer/VBoxContainer"]
+unique_name_in_owner = true
 theme_type_variation = &"GameTitle"
 text = "Air Dribble"
 theme_override_font_sizes/font_size = 52
@@ -104,10 +105,12 @@ disabled = true
 text = "Stop"
 
 [node name="SettingsToggle" type="Button" parent="CanvasLayer/Page/MainContainer/VBoxContainer"]
+unique_name_in_owner = true
 toggle_mode = true
 text = "Camera settings"
 
 [node name="Settings" type="VBoxContainer" parent="CanvasLayer/Page/MainContainer/VBoxContainer"]
+unique_name_in_owner = true
 visible = false
 
 [node name="GetButton" type="Button" parent="CanvasLayer/Page/MainContainer/VBoxContainer/Settings" unique_id=2063818801]

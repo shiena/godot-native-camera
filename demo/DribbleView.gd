@@ -1,5 +1,6 @@
 extends Control
 
+var playing := false
 var advanced := false
 var height_ratio := 0.0
 var squash := 0.0
@@ -15,7 +16,8 @@ func _draw() -> void:
 	var unit := minf(size.x, size.y)
 	var height := clampf(height_ratio, 0.0, 1.0)
 	var scale_y := 1.0 - squash
-	var radius := unit * 0.105
+	var radius := unit * (0.36 if playing else 0.22)
+	radius = minf(radius, unit * 0.46 * scale_y)
 	var position_on_screen: Vector2
 	if advanced:
 		# The viewer looks down. The floor stays fixed behind the ball.
@@ -23,11 +25,14 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ONE * 10, size - Vector2.ONE * 20), MARKING, false, 2.0)
 		draw_line(Vector2(0, center.y), Vector2(size.x, center.y), MARKING, 2.0, true)
 		draw_arc(center, unit * 0.36, 0.0, TAU, 80, MARKING, 2.0, true)
+		radius = unit * (0.20 if playing else 0.14)
 		var shadow_center := center + Vector2(0.06, 0.045) * unit * height
 		draw_circle(shadow_center, radius * (1.0 + height * 0.16),
 				Color(0.12, 0.07, 0.03, 0.48 - height * 0.23), true, -1.0, true)
 		# Perspective magnification increases as the ball approaches the viewer.
-		radius /= 1.0 - 0.68 * height
+		radius /= 1.0 - 0.67 * height
+		# Leave room for horizontal squash at the nearest point.
+		radius = minf(radius, unit * 0.46 * scale_y)
 		position_on_screen = center - Vector2(0.015, 0.04) * unit * height
 	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#534397"))

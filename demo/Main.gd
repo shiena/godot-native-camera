@@ -169,6 +169,7 @@ func _on_skip_h_slider_value_changed(value: float) -> void:
 func _on_start_button_pressed() -> void:
 	var __camera_id: String = cameras_option_button.get_item_text(cameras_option_button.get_selected_id())
 	_depth_active = _cameras[__camera_id].supports_depth()
+	_set_play_layout(_depth_active)
 	_court.visible = _depth_active
 	mode.visible = _depth_active
 	score.visible = _depth_active
@@ -199,7 +200,20 @@ func _on_start_button_pressed() -> void:
 	)
 
 
+func _set_play_layout(playing: bool) -> void:
+	%GameTitle.visible = not playing
+	%SettingsToggle.visible = not playing
+	%Settings.visible = not playing and %SettingsToggle.button_pressed
+	start_camera_button.visible = not playing
+	camera_texture_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL if playing else Control.SIZE_SHRINK_BEGIN
+	camera_texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE if playing else TextureRect.EXPAND_FIT_WIDTH
+	_court.playing = playing
+	_court.queue_redraw()
+
+
 func _on_stop_button_pressed() -> void:
+	_set_play_layout(false)
+	_court.advanced = false
 	_depth_active = false
 	_court.visible = true
 	_court.height_ratio = 0.53
@@ -284,6 +298,7 @@ func _on_depth_frame(samples: PackedFloat32Array, width: int, height: int) -> vo
 
 
 func _on_depth_unavailable() -> void:
+	_set_play_layout(false)
 	_depth_active = false
 	_court.hide()
 	mode.hide()
