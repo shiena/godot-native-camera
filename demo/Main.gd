@@ -36,7 +36,7 @@ var game := Dribble.new()
 @onready var mode: OptionButton = %DribbleMode
 @onready var score: Label = %DribbleScore
 var _depth_active := false
-var _ball := Polygon2D.new()
+var _court := preload("res://DribbleView.gd").new()
 
 
 func _ready() -> void:
@@ -45,13 +45,10 @@ func _ready() -> void:
 	mode.item_selected.connect(_on_mode_selected)
 	mode.hide()
 	score.hide()
-	var circle := PackedVector2Array()
-	for i in range(64):
-		circle.append(Vector2.RIGHT.rotated(TAU * i / 64.0) * 32.0)
-	_ball.polygon = circle
-	_ball.color = Color.CORAL
-	camera_texture_rect.add_child(_ball)
-	_ball.hide()
+	camera_texture_rect.add_child(_court)
+	_court.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_court.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_court.hide()
 	camera_node.depth_frame_available.connect(_on_depth_frame)
 	camera_node.depth_unavailable.connect(_on_depth_unavailable)
 	if OS.has_feature("ios"):
@@ -129,7 +126,7 @@ func _on_skip_h_slider_value_changed(value: float) -> void:
 func _on_start_button_pressed() -> void:
 	var __camera_id: String = cameras_option_button.get_item_text(cameras_option_button.get_selected_id())
 	_depth_active = _cameras[__camera_id].supports_depth()
-	_ball.visible = _depth_active
+	_court.visible = _depth_active
 	mode.visible = _depth_active
 	score.visible = _depth_active
 	game.reset(mode.selected == 1)
@@ -159,7 +156,7 @@ func _on_start_button_pressed() -> void:
 
 func _on_stop_button_pressed() -> void:
 	_depth_active = false
-	_ball.hide()
+	_court.hide()
 	mode.hide()
 	score.hide()
 	start_camera_button.disabled = false
@@ -222,7 +219,7 @@ func _on_depth_frame(samples: PackedFloat32Array, width: int, height: int) -> vo
 
 func _on_depth_unavailable() -> void:
 	_depth_active = false
-	_ball.hide()
+	_court.hide()
 	mode.hide()
 	score.hide()
 	_print_to_screen("Depth unavailable for this camera.", true)
@@ -238,11 +235,10 @@ func _physics_process(delta: float) -> void:
 	var impact := game.step(delta)
 	if impact > 0.0:
 		Input.vibrate_handheld(roundi(lerpf(15.0, 45.0, impact)), impact)
-	var squash := 1.0 - game.squash
-	_ball.scale = Vector2(1.0 / squash, squash)
-	var radius := 32.0 * squash
-	var area := camera_texture_rect.size
-	_ball.position = Vector2(area.x * 0.5, lerpf(area.y - radius, radius, game.height))
+	_court.advanced = mode.selected == 1
+	_court.height_ratio = game.height
+	_court.squash = game.squash
+	_court.queue_redraw()
 	score.text = "Streak: %d" % game.streak
 	if game.waiting:
 		score.text += "  ·  Push to start"
