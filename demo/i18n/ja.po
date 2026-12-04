@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "CAMERA_NOT_FOUND"
+msgstr "カメラを検出できませんでした。カメラへのアクセスを確認し、再検索してください。"
+
+msgid "DRIBBLE_DEPTH_UNSUPPORTED"
+msgstr "この端末では深度対応カメラを利用できないため、ドリブルをプレイできません。"
+
+msgid "DRIBBLE_SELECT_DEPTH_CAMERA"
+msgstr "ドリブルを遊ぶには、深度対応カメラを選んでください。"
+
+msgid "DRIBBLE_REAR_CAMERA"
+msgstr "背面カメラに手をかざしてください。画面を上にして遊ぶには、前面の深度対応カメラが必要です。"
+
+msgid "CAMERA_PERMISSION_REQUIRED"
+msgstr "カメラへのアクセスを許可してください。端末の設定から変更できます。"
+
+msgid "CAMERA_DEPTH_UNAVAILABLE"
+msgstr "深度を取得できませんでした。撮影を停止して、もう一度お試しください。"

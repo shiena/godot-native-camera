@@ -105,7 +105,7 @@ func _show_cameras(__cameras_array: Array[CameraInfo]) -> void:
 	stop_camera_button.disabled = true
 	if _cameras.is_empty():
 		facing_label.text = ""
-		_set_notice("カメラを検出できませんでした。カメラへのアクセスを確認し、再検索してください。")
+		_set_notice("CAMERA_NOT_FOUND")
 	else:
 		cameras_option_button.select(preferred)
 		_update_selected_camera_info(cameras_option_button.get_item_text(preferred))
@@ -124,11 +124,11 @@ func _update_selected_camera_info(camera_id: String) -> void:
 	if _cameras.has(camera_id):
 		var __selected_camera: CameraInfo = _cameras[camera_id]
 		if not _has_depth:
-			_set_notice("この端末では深度対応カメラを利用できないため、ドリブルをプレイできません。")
+			_set_notice("DRIBBLE_DEPTH_UNSUPPORTED")
 		elif not __selected_camera.supports_depth():
-			_set_notice("ドリブルを遊ぶには、深度対応カメラを選んでください。")
+			_set_notice("DRIBBLE_SELECT_DEPTH_CAMERA")
 		elif not __selected_camera.is_front_facing():
-			_set_notice("背面カメラに手をかざしてください。画面を上にして遊ぶには、前面の深度対応カメラが必要です。")
+			_set_notice("DRIBBLE_REAR_CAMERA")
 		else:
 			_set_notice("")
 		if __selected_camera.supports_depth():
@@ -217,7 +217,7 @@ func _on_native_camera_camera_permission_granted() -> void:
 
 
 func _on_native_camera_camera_permission_denied() -> void:
-	_set_notice("カメラへのアクセスを許可してください。端末の設定から変更できます。")
+	_set_notice("CAMERA_PERMISSION_REQUIRED")
 	_print_to_screen("Camera permission denied")
 	request_permission_button.disabled = false
 
@@ -256,7 +256,7 @@ func _on_depth_unavailable() -> void:
 	_court.hide()
 	mode.hide()
 	score.hide()
-	_set_notice("深度を取得できませんでした。撮影を停止して、もう一度お試しください。")
+	_set_notice("CAMERA_DEPTH_UNAVAILABLE")
 	_print_to_screen("Depth unavailable for this camera.", true)
 
 

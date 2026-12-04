@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "CAMERA_NOT_FOUND"
+msgstr "No camera was found. Check camera access and search again."
+
+msgid "DRIBBLE_DEPTH_UNSUPPORTED"
+msgstr "This device has no available depth camera, so you can’t play the dribble game."
+
+msgid "DRIBBLE_SELECT_DEPTH_CAMERA"
+msgstr "Select a depth camera to play the dribble game."
+
+msgid "DRIBBLE_REAR_CAMERA"
+msgstr "Hold your hand over the rear camera. Playing with the screen facing up requires a front-facing depth camera."
+
+msgid "CAMERA_PERMISSION_REQUIRED"
+msgstr "Allow camera access in your device settings."
+
+msgid "CAMERA_DEPTH_UNAVAILABLE"
+msgstr "Depth data is unavailable. Stop the camera and try again."
