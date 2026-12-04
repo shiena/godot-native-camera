@@ -25,15 +25,16 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ONE * 10, size - Vector2.ONE * 20), MARKING, false, 2.0)
 		draw_line(Vector2(0, center.y), Vector2(size.x, center.y), MARKING, 2.0, true)
 		draw_arc(center, unit * 0.36, 0.0, TAU, 80, MARKING, 2.0, true)
-		radius = unit * (0.20 if playing else 0.14)
-		var shadow_center := center + Vector2(0.06, 0.045) * unit * height
-		draw_circle(shadow_center, radius * (1.0 + height * 0.16),
-				Color(0.12, 0.07, 0.03, 0.48 - height * 0.23), true, -1.0, true)
-		# Perspective magnification increases as the ball approaches the viewer.
-		radius /= 1.0 - 0.67 * height
-		# Leave room for horizontal squash at the nearest point.
+		# Project the rebound from a small floor footprint toward the player's hand.
+		var reach := clampf(height / 0.95, 0.0, 1.0)
+		var floor_radius := unit * 0.105
+		var landing := center + Vector2(0.0, -0.12 * unit)
+		var shadow_center := landing + Vector2(0.09, 0.045) * unit * reach
+		draw_circle(shadow_center, floor_radius * (1.0 + 0.30 * reach),
+				Color(0.12, 0.07, 0.03, 0.48 - reach * 0.27), true, -1.0, true)
+		radius = lerpf(floor_radius, unit * 0.46, pow(reach, 1.35))
 		radius = minf(radius, unit * 0.46 * scale_y)
-		position_on_screen = center - Vector2(0.015, 0.04) * unit * height
+		position_on_screen = landing + Vector2.DOWN * unit * 0.22 * reach
 	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#534397"))
 		# The stepped bleachers and backboard establish the side-on perspective.
