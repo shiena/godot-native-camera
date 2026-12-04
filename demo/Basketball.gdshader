@@ -1,6 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+uniform float spin_angle = 0.0;
+
 void fragment() {
 	vec2 p = 2.0 * UV - 1.0;
 	float r = length(p);
@@ -14,6 +16,9 @@ void fragment() {
 	vec3 axis = normalize(cross(pole, vec3(0.36, 0.0, 1.0)));
 	vec3 side = cross(pole, axis);
 	vec3 panel = vec3(dot(n, axis), dot(n, pole), dot(n, side));
+	float c = cos(spin_angle);
+	float s = sin(spin_angle);
+	panel.xz = vec2(c * panel.x - s * panel.z, s * panel.x + c * panel.z);
 	float curve = abs(abs(panel.x) - 0.56 * (1.0 - panel.y * panel.y));
 	float groove = min(min(abs(panel.x), abs(panel.y)), curve);
 	float aa = max(fwidth(groove), 0.003);

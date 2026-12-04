@@ -5,6 +5,9 @@ const CONTACT_HEIGHT := 0.55
 const PRESS_DISTANCE := 0.30
 const RELEASE_DISTANCE := 0.35
 
+const SPIN_PER_HEIGHT := PI / 14.0
+
+var spin_angle := 0.0
 var height := 0.75
 var streak := 0
 var waiting := false
@@ -17,6 +20,7 @@ var _previous_time := 0
 
 
 func reset(advanced: bool) -> void:
+	spin_angle = 0.0
 	_advanced = advanced
 	height = 0.75
 	_velocity = 0.0
@@ -55,7 +59,9 @@ func step(delta: float) -> float:
 		return 0.0
 	var was_rising := _velocity > 0.0
 	_velocity -= GRAVITY * delta
-	height += _velocity * delta
+	var next_height := maxf(0.0, height + _velocity * delta)
+	spin_angle = fmod(spin_angle + absf(next_height - height) * SPIN_PER_HEIGHT, TAU)
+	height = next_height
 	if _advanced and was_rising and _velocity <= 0.0:
 		waiting = true
 		height = 0.75

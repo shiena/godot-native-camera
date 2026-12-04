@@ -207,6 +207,7 @@ func _set_play_layout(playing: bool) -> void:
 	start_camera_button.visible = not playing
 	camera_texture_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL if playing else Control.SIZE_SHRINK_BEGIN
 	camera_texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE if playing else TextureRect.EXPAND_FIT_WIDTH
+	_court.set_spin_angle(0.0)
 	_court.playing = playing
 	_court.queue_redraw()
 
@@ -315,6 +316,7 @@ func _physics_process(delta: float) -> void:
 	if not _depth_active:
 		return
 	var impact := game.step(delta)
+	_court.set_spin_angle(game.spin_angle)
 	if impact > 0.0:
 		Input.vibrate_handheld(roundi(lerpf(15.0, 45.0, impact)), impact)
 	_court.advanced = mode.selected == 1

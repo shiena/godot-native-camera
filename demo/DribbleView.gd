@@ -9,12 +9,16 @@ const COURT := Color("#53c7b1")
 const MARKING := Color("#fff1bf")
 const BALL := Color("#ff823e")
 var _ball := ColorRect.new()
+var _ball_material := ShaderMaterial.new()
+
+
+func set_spin_angle(angle: float) -> void:
+	_ball_material.set_shader_parameter("spin_angle", angle)
 
 
 func _ready() -> void:
-	var ball_material := ShaderMaterial.new()
-	ball_material.shader = preload("res://Basketball.gdshader")
-	_ball.material = ball_material
+	_ball_material.shader = preload("res://Basketball.gdshader")
+	_ball.material = _ball_material
 	_ball.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ball)
 
