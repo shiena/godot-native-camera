@@ -157,3 +157,28 @@ func _on_camera_permission_denied() -> void:
 
 func _on_frame_available(a_dict: Dictionary) -> void:
 	frame_available.emit(FrameInfo.new(a_dict))
+
+
+## Estimates the distance to an object held at the center of the lens.
+## Returns NAN if fewer than half the samples in the central fifth are valid.
+## The result is in meters and includes any surface in that area.
+static func center_distance_meters(samples: PackedFloat32Array, width: int, height: int) -> float:
+	if width < 5 or height < 5 or samples.size() != width * height:
+		return NAN
+
+	var distances := PackedFloat32Array()
+	for row in range(5):
+		var y := int(height * (0.42 + row * 0.04))
+		for column in range(5):
+			var x := int(width * (0.42 + column * 0.04))
+			var distance := samples[y * width + x]
+			if is_finite(distance) and distance > 0.0:
+				distances.append(distance)
+
+	if distances.size() < 13:
+		return NAN
+	distances.sort()
+	var middle := distances.size() >> 1
+	if distances.size() % 2 == 0:
+		return (distances[middle - 1] + distances[middle]) * 0.5
+	return distances[middle]

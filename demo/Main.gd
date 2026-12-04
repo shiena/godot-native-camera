@@ -30,7 +30,25 @@ var _camera_texture: ImageTexture = null
 var _active_texture_rect: TextureRect
 
 
+const FULL_PRESS_METERS := 0.15
+const RELEASE_METERS := 0.45
+
+var _target_press := 0.0
+var _last_depth_ms := 0
+var _depth_active := false
+var _ball := Polygon2D.new()
+
+
 func _ready() -> void:
+	var circle := PackedVector2Array()
+	for i in range(64):
+		circle.append(Vector2.RIGHT.rotated(TAU * i / 64.0) * 32.0)
+	_ball.polygon = circle
+	_ball.color = Color.CORAL
+	camera_texture_rect.add_child(_ball)
+	_ball.hide()
+	camera_node.depth_frame_available.connect(_on_depth_frame)
+	camera_node.depth_unavailable.connect(_on_depth_unavailable)
 	if OS.has_feature("ios"):
 		_android_texture_rect.hide()
 		_active_texture_rect = _ios_texture_rect
@@ -83,10 +101,14 @@ func _on_cameras_ob_item_selected(index: int) -> void:
 func _update_selected_camera_info(camera_id: String) -> void:
 	if _cameras.has(camera_id):
 		var __selected_camera: CameraInfo = _cameras[camera_id]
+		if __selected_camera.supports_depth():
+			frame_skip_slider.value = 0
 		if __selected_camera.is_front_facing():
 			facing_label.text = "FRONT"
 		else:
 			facing_label.text = "BACK"
+		if __selected_camera.supports_depth():
+			facing_label.text += " + Depth"
 	else:
 		_print_to_screen("Camera %d not found" % camera_id, true)
 
@@ -101,11 +123,16 @@ func _on_skip_h_slider_value_changed(value: float) -> void:
 
 func _on_start_button_pressed() -> void:
 	var __camera_id: String = cameras_option_button.get_item_text(cameras_option_button.get_selected_id())
+	_depth_active = _cameras[__camera_id].supports_depth()
+	_ball.visible = _depth_active
+	_ball.scale = Vector2.ONE
+	_target_press = 0.0
 	camera_node.start(
 		(
 			camera_node
 			. create_feed_request()
 			. set_camera_id(__camera_id)
+			. set_depth_enabled(_depth_active)
 			. set_frames_to_skip(int(frame_skip_slider.value))
 			. set_rotation(int(rotation_slider.value))
 			. set_auto_upright(auto_upright_cb.button_pressed)
@@ -123,6 +150,8 @@ func _on_start_button_pressed() -> void:
 
 
 func _on_stop_button_pressed() -> void:
+	_depth_active = false
+	_ball.hide()
 	camera_node.stop()
 	# Clear the texture visually so we know it stopped
 	camera_texture_rect.texture = null
@@ -171,3 +200,29 @@ func _print_to_screen(a_message: String, a_is_error: bool = false) -> void:
 		print("Demo app:: " + a_message)
 
 	_label.scroll_to_line(_label.get_line_count() - 1)
+
+
+func _on_depth_frame(samples: PackedFloat32Array, width: int, height: int) -> void:
+	if not _depth_active:
+		return
+	var distance := NativeCamera.center_distance_meters(samples, width, height)
+	if is_finite(distance):
+		_last_depth_ms = Time.get_ticks_msec()
+		_target_press = clampf(inverse_lerp(RELEASE_METERS, FULL_PRESS_METERS, distance), 0.0, 1.0)
+
+
+func _on_depth_unavailable() -> void:
+	_depth_active = false
+	_ball.hide()
+	_print_to_screen("Depth unavailable for this camera.", true)
+
+
+func _process(delta: float) -> void:
+	if not _depth_active:
+		return
+	if Time.get_ticks_msec() - _last_depth_ms > 350:
+		_target_press = 0.0
+	var height_scale := 1.0 - 0.55 * _target_press
+	var target := Vector2(1.0 / height_scale, height_scale)
+	_ball.position = camera_texture_rect.size * 0.5
+	_ball.scale = _ball.scale.lerp(target, 1.0 - exp(-14.0 * delta))
