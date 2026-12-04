@@ -23,6 +23,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
+import android.util.Size;
 import android.view.Surface;
 import android.view.WindowManager;
 
@@ -31,7 +32,8 @@ import androidx.core.content.ContextCompat;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,6 +57,13 @@ public class NativeCameraPlugin extends GodotPlugin {
 	private static final SignalInfo CAMERA_PERMISSION_GRANTED_SIGNAL = new SignalInfo("camera_permission_granted");
 	private static final SignalInfo CAMERA_PERMISSION_DENIED_SIGNAL = new SignalInfo("camera_permission_denied");
 	private static final SignalInfo FRAME_AVAILABLE_SIGNAL = new SignalInfo("frame_available", Dictionary.class);
+
+	private static final SignalInfo DEPTH_FRAME = new SignalInfo("depth_frame_available",
+			float[].class, Integer.class, Integer.class);
+	private static final SignalInfo DEPTH_UNAVAILABLE = new SignalInfo("depth_unavailable");
+	private volatile ImageReader depthReader;
+	private int depthFrameCounter;
+	private boolean depthRequested;
 
 	private static final int CAMERA_PERMISSION_REQUEST = 1001;
 
@@ -116,6 +125,8 @@ public class NativeCameraPlugin extends GodotPlugin {
 		signals.add(CAMERA_PERMISSION_GRANTED_SIGNAL);
 		signals.add(CAMERA_PERMISSION_DENIED_SIGNAL);
 		signals.add(FRAME_AVAILABLE_SIGNAL);
+		signals.add(DEPTH_FRAME);
+		signals.add(DEPTH_UNAVAILABLE);
 		return signals;
 	}
 
@@ -177,10 +188,12 @@ public class NativeCameraPlugin extends GodotPlugin {
 
 	@UsedByGodot
 	public void start(Dictionary requestDict) {
+		FeedRequest feedRequest = new FeedRequest(requestDict);
 		Activity activity = getActivity();
 
 		if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA)
 				!= PackageManager.PERMISSION_GRANTED) {
+			if (feedRequest.isDepthEnabled()) emitSignal(DEPTH_UNAVAILABLE.getName());
 			Log.e(LOG_TAG, "start(): Camera permission not granted");
 			return;
 		}
@@ -189,11 +202,12 @@ public class NativeCameraPlugin extends GodotPlugin {
 			return;
 		}
 
+		stopThread();
 		running = true;
 		startThread();
 
-		FeedRequest feedRequest = new FeedRequest(requestDict);
-		framesToSkipDivisor = feedRequest.getFramesToSkip() + 1;
+		depthRequested = feedRequest.isDepthEnabled();
+		framesToSkipDivisor = Math.max(1, feedRequest.getFramesToSkip() + 1);
 		rotation = feedRequest.getRotation(); // degrees
 		isGrayscale = feedRequest.isGrayscale();
 		mirrorHorizontal = feedRequest.isMirrorHorizontal();
@@ -201,12 +215,21 @@ public class NativeCameraPlugin extends GodotPlugin {
 		scaleWidth = feedRequest.getScaleWidth();
 		scaleHeight = feedRequest.getScaleHeight();
 		autoUpright = feedRequest.isAutoUpright();
-		openCamera(feedRequest);
+		frameCounter = 0;
+		depthFrameCounter = 0;
+		bgHandler.post(() -> openCamera(feedRequest));
 	}
 
 	@UsedByGodot
 	public void stop() {
 		running = false; // Immediate stop flag
+		if (bgHandler != null) {
+			bgHandler.post(this::closeCamera);
+			stopThread();
+		}
+	}
+
+	private void closeCamera() {
 		if (session != null) {
 			session.close();
 			session = null;
@@ -219,7 +242,10 @@ public class NativeCameraPlugin extends GodotPlugin {
 			reader.close();
 			reader = null;
 		}
-		stopThread();
+		if (depthReader != null) {
+			depthReader.close();
+			depthReader = null;
+		}
 	}
 
 	private void startThread() {
@@ -261,12 +287,33 @@ public class NativeCameraPlugin extends GodotPlugin {
 					"openCamera(): sensorOrientation=%d, isFrontFacing=%b, autoUpright=%b",
 					sensorOrientation, isFrontFacingCamera, autoUpright));
 
-			reader = ImageReader.newInstance(request.getWidth(), request.getHeight(), ImageFormat.YUV_420_888, 2);
-			reader.setOnImageAvailableListener(this::onImageAvailable, bgHandler);
+			boolean useColor = true;
+			if (request.isDepthEnabled()) {
+				Size[] sizes = CameraInfo.getDepthSizes(characteristics);
+				if (sizes.length == 0) {
+					depthRequested = false;
+					emitSignal(DEPTH_UNAVAILABLE.getName());
+				} else {
+					Size requested = new Size(request.getWidth(), request.getHeight());
+					Size depthSize = Arrays.asList(sizes).contains(requested) ? requested : sizes[0];
+					depthReader = ImageReader.newInstance(depthSize.getWidth(), depthSize.getHeight(), ImageFormat.DEPTH16, 2);
+					depthReader.setOnImageAvailableListener(this::onDepthAvailable, bgHandler);
+					useColor = Boolean.FALSE.equals(characteristics.get(CameraCharacteristics.DEPTH_DEPTH_IS_EXCLUSIVE));
+					if (useColor) {
+						Size[] colorSizes = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+								.getOutputSizes(ImageFormat.YUV_420_888);
+						useColor = colorSizes != null && Arrays.asList(colorSizes).contains(requested);
+					}
+				}
+			}
+			if (useColor) {
+				reader = ImageReader.newInstance(request.getWidth(), request.getHeight(), ImageFormat.YUV_420_888, 2);
+				reader.setOnImageAvailableListener(this::onImageAvailable, bgHandler);
+			}
 
 			manager.openCamera(request.getCameraId(), deviceCallback, bgHandler);
-		} catch (CameraAccessException | SecurityException e) {
-			Log.e(LOG_TAG, "openCamera(): Failed", e);
+		} catch (CameraAccessException | RuntimeException e) {
+			captureFailed(e);
 		}
 	}
 
@@ -341,6 +388,10 @@ public class NativeCameraPlugin extends GodotPlugin {
 	private final CameraDevice.StateCallback deviceCallback = new CameraDevice.StateCallback() {
 		@Override
 		public void onOpened(CameraDevice cameraDevice) {
+			if (!running) {
+				cameraDevice.close();
+				return;
+			}
 			camera = cameraDevice;
 			createCameraPreviewSession();
 		}
@@ -348,26 +399,44 @@ public class NativeCameraPlugin extends GodotPlugin {
 		@Override
 		public void onDisconnected(CameraDevice cameraDevice) {
 			cameraDevice.close();
+			captureFailed(null);
 		}
 
 		@Override
 		public void onError(CameraDevice cameraDevice, int error) {
 			cameraDevice.close();
+			captureFailed(null);
 		}
 	};
+
+	private void captureFailed(Exception error) {
+		Log.e(LOG_TAG, "Camera capture failed", error);
+		if (running && depthRequested) emitSignal(DEPTH_UNAVAILABLE.getName());
+		closeCamera();
+		if (bgThread != null) bgThread.quitSafely();
+		running = false;
+	}
+
+	private List<Surface> captureSurfaces() {
+		List<Surface> surfaces = new ArrayList<>();
+		if (reader != null) surfaces.add(reader.getSurface());
+		if (depthReader != null) surfaces.add(depthReader.getSurface());
+		return surfaces;
+	}
 
 	private void createCameraPreviewSession() {
 		try {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 				// Use modern SessionConfiguration for API 28+
-				OutputConfiguration outputConfig = new OutputConfiguration(reader.getSurface());
+				List<OutputConfiguration> configs = new ArrayList<>();
+				for (Surface surface : captureSurfaces()) configs.add(new OutputConfiguration(surface));
 
 				// Ensure the callback runs on our background thread
 				Executor executor = bgHandler::post;
 
 				SessionConfiguration sessionConfig = new SessionConfiguration(
 						SessionConfiguration.SESSION_REGULAR,
-						Collections.singletonList(outputConfig),
+						configs,
 						executor,
 						sessionCallback
 				);
@@ -376,15 +445,15 @@ public class NativeCameraPlugin extends GodotPlugin {
 				// This is necessary for devices running Android 8.1 or lower
 				createLegacyCaptureSession();
 			}
-		} catch (CameraAccessException e) {
-			e.printStackTrace();
+		} catch (CameraAccessException | RuntimeException e) {
+			retryDepthOnly(e);
 		}
 	}
 
 	@SuppressWarnings("deprecation")
 	private void createLegacyCaptureSession() throws CameraAccessException {
 		camera.createCaptureSession(
-				Collections.singletonList(reader.getSurface()),
+				captureSurfaces(),
 				sessionCallback,
 				bgHandler
 		);
@@ -394,24 +463,74 @@ public class NativeCameraPlugin extends GodotPlugin {
 			new CameraCaptureSession.StateCallback() {
 				@Override
 				public void onConfigured(CameraCaptureSession captureSession) {
+					if (!running || camera == null) {
+						captureSession.close();
+						return;
+					}
 					session = captureSession;
 					try {
 						CaptureRequest.Builder req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
-						req.addTarget(reader.getSurface());
-						req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+						for (Surface surface : captureSurfaces()) req.addTarget(surface);
+						if (depthReader == null) {
+							req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+						}
 						session.setRepeatingRequest(req.build(), null, bgHandler);
-					} catch (CameraAccessException e) {
-						e.printStackTrace();
+					} catch (CameraAccessException | RuntimeException e) {
+						retryDepthOnly(e);
 					}
 				}
 
 				@Override
 				public void onConfigureFailed(CameraCaptureSession session) {
+					session.close();
+					if (running) retryDepthOnly(null);
 				}
 			};
 
+	private void retryDepthOnly(Exception error) {
+		if (depthReader != null && reader != null && camera != null) {
+			if (session != null) {
+				session.close();
+				session = null;
+			}
+			reader.close();
+			reader = null;
+			createCameraPreviewSession();
+		} else {
+			captureFailed(error);
+		}
+	}
+
+	private void onDepthAvailable(ImageReader source) {
+		if (!running || source != depthReader) return;
+		try (Image image = source.acquireLatestImage()) {
+			if (image == null || ++depthFrameCounter % framesToSkipDivisor != 0) return;
+			Image.Plane plane = image.getPlanes()[0];
+			int width = image.getWidth();
+			int height = image.getHeight();
+			float[] samples = unpackDepth(plane.getBuffer(), width, height, plane.getRowStride(), plane.getPixelStride());
+			emitSignal(DEPTH_FRAME.getName(), samples, width, height);
+		}
+	}
+
+	static float[] unpackDepth(ByteBuffer buffer, int width, int height, int rowStride, int pixelStride) {
+		buffer.order(ByteOrder.nativeOrder());
+		float[] samples = new float[width * height];
+		for (int y = 0; y < height; y++) {
+			int row = buffer.position() + y * rowStride;
+			for (int x = 0; x < width; x++) {
+				int packed = buffer.getShort(row + x * pixelStride) & 0xffff;
+				int millimeters = packed & 0x1fff;
+				// Confidence code 0 means full confidence, while 1 means zero confidence.
+				samples[y * width + x] = millimeters == 0 || (packed >>> 13) == 1
+						? Float.NaN : millimeters / 1000f;
+			}
+		}
+		return samples;
+	}
+
 	private void onImageAvailable(ImageReader reader) {
-		if (!running) {
+		if (!running || reader != this.reader) {
 			return;
 		}
 

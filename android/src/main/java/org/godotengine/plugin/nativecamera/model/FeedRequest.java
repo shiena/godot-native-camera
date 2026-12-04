@@ -56,6 +56,10 @@ public class FeedRequest {
 	}
 
 
+	public boolean isDepthEnabled() {
+		return Boolean.TRUE.equals(data.get("depth_enabled"));
+	}
+
 	public boolean isGrayscale() {
 		return data.containsKey(DATA_IS_GRAYSCALE_PROPERTY) ? (boolean) data.get(DATA_IS_GRAYSCALE_PROPERTY) : false;
 	}

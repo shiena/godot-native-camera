@@ -28,13 +28,13 @@ import static org.mockito.Mockito.when;
  *
  * <p>All Android framework classes are mocked with Mockito — no real Android runtime is required.
  *
- * <p>{@link CameraCharacteristics#get} is called three times in {@link CameraInfo#buildRawData}:
+ * <p>{@link CameraCharacteristics#get} reads the depth capabilities before the other metadata in {@link CameraInfo#buildRawData}:
  * <ol>
  *   <li>{@link CameraCharacteristics#LENS_FACING}</li>
  *   <li>{@link CameraCharacteristics#SCALER_STREAM_CONFIGURATION_MAP}</li>
  *   <li>{@link CameraCharacteristics#SENSOR_ORIENTATION}</li>
  * </ol>
- * Each mock helper stubs these three return values in order via chained {@code thenReturn} calls.
+ * Each mock helper stubs the capabilities and these three return values in order via chained {@code thenReturn} calls.
  */
 @ExtendWith(MockitoExtension.class)
 public class CameraInfoTest {
@@ -61,6 +61,7 @@ public class CameraInfoTest {
 		// Using any() avoids the raw class literal warning,
 		// and SuppressWarnings handles the generic return stubbing.
 		when(chars.get(any()))
+				.thenReturn(new int[0])
 				.thenReturn(facing)
 				.thenReturn(map)
 				.thenReturn(sensorOrientation);
@@ -78,6 +79,7 @@ public class CameraInfoTest {
 		CameraCharacteristics chars = mock(CameraCharacteristics.class);
 
 		when(chars.get(any()))
+				.thenReturn(new int[0])
 				.thenReturn(facing)
 				.thenReturn(null)          // no map
 				.thenReturn(sensorOrientation);
@@ -95,6 +97,7 @@ public class CameraInfoTest {
 		StreamConfigurationMap map = mock(StreamConfigurationMap.class);
 
 		when(chars.get(any()))
+				.thenReturn(new int[0])
 				.thenReturn(null)          // null facing
 				.thenReturn(map)
 				.thenReturn(sensorOrientation);
@@ -115,6 +118,7 @@ public class CameraInfoTest {
 		StreamConfigurationMap map = mock(StreamConfigurationMap.class);
 
 		when(chars.get(any()))
+				.thenReturn(new int[0])
 				.thenReturn(facing)
 				.thenReturn(map)
 				.thenReturn(null);         // null sensor orientation

@@ -32,10 +32,26 @@ public class CameraInfo {
 		this.characteristics = characteristics;
 	}
 
+	public static Size[] getDepthSizes(CameraCharacteristics characteristics) {
+		int[] capabilities = characteristics.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+		if (capabilities != null) {
+			for (int capability : capabilities) {
+				if (capability == CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_DEPTH_OUTPUT) {
+					android.hardware.camera2.params.StreamConfigurationMap map =
+							characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+					Size[] sizes = map == null ? null : map.getOutputSizes(ImageFormat.DEPTH16);
+					if (sizes != null) return sizes;
+				}
+			}
+		}
+		return new Size[0];
+	}
+
 	public Dictionary buildRawData() {
 		Dictionary dict = new Dictionary();
 
 		dict.put(DATA_CAMERA_ID_PROPERTY, cameraId);
+		dict.put("supports_depth", getDepthSizes(characteristics).length > 0);
 
 		Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
 		dict.put(DATA_IS_FRONT_FACING_PROPERTY,

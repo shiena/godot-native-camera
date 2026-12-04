@@ -8,6 +8,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -98,13 +101,30 @@ public class NativeCameraPluginTest {
 	// -- Plugin metadata ---------------------------------------------------
 
 	@Test
+	public void depth16RespectsStrideConfidenceAndUnits() {
+		ByteBuffer plane = ByteBuffer.allocate(24).order(ByteOrder.nativeOrder());
+		plane.position(2);
+		plane.putShort(2, (short) 250);
+		plane.putShort(6, (short) (0x2000 | 400));
+		plane.putShort(14, (short) 0);
+		plane.putShort(18, (short) (0xe000 | 1500));
+		float[] samples = NativeCameraPlugin.unpackDepth(plane, 2, 2, 12, 4);
+		assertEquals(0.25f, samples[0]);
+		assertTrue(Float.isNaN(samples[1]));
+		assertTrue(Float.isNaN(samples[2]));
+		assertEquals(1.5f, samples[3]);
+	}
+
+	@Test
 	public void getPluginName_returnsSimpleClassName() {
 		assertEquals("NativeCameraPlugin", plugin.getPluginName());
 	}
 
 	@Test
-	public void getPluginSignals_containsThreeSignals() {
-		assertEquals(3, plugin.getPluginSignals().size());
+	public void getPluginSignals_containsFiveSignals() {
+		assertEquals(5, plugin.getPluginSignals().size());
+		assertTrue(plugin.getPluginSignals().stream().anyMatch(s -> s.getName().equals("depth_frame_available")));
+		assertTrue(plugin.getPluginSignals().stream().anyMatch(s -> s.getName().equals("depth_unavailable")));
 	}
 
 	@Test
