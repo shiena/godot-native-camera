@@ -8,7 +8,15 @@ var squash := 0.0
 const COURT := Color("#53c7b1")
 const MARKING := Color("#fff1bf")
 const BALL := Color("#ff823e")
-const SEAM := Color("#40224d")
+var _ball := ColorRect.new()
+
+
+func _ready() -> void:
+	var ball_material := ShaderMaterial.new()
+	ball_material.shader = preload("res://Basketball.gdshader")
+	_ball.material = ball_material
+	_ball.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ball)
 
 
 func _draw() -> void:
@@ -55,15 +63,5 @@ func _draw() -> void:
 		draw_line(Vector2(0, floor_y), Vector2(size.x, floor_y), MARKING, 2.0, true)
 		position_on_screen = Vector2(center.x, lerpf(floor_y - radius * scale_y, radius, height))
 
-	draw_set_transform(position_on_screen, 0.0, Vector2(radius / scale_y, radius * scale_y))
-	draw_circle(Vector2.ZERO, 1.0, BALL)
-	draw_arc(Vector2.ZERO, 1.0, 0.0, TAU, 64, SEAM, 0.04, true)
-	draw_arc(Vector2.ZERO, 0.83, 3.62, 4.53, 20, Color("#ffd585"), 0.085, true)
-	draw_line(Vector2.LEFT, Vector2.RIGHT, SEAM, 0.055, true)
-	draw_line(Vector2.UP, Vector2.DOWN, SEAM, 0.055, true)
-	for side in [-1.0, 1.0]:
-		var seam := PackedVector2Array()
-		for i in range(25):
-			var angle := PI * i / 24.0
-			seam.append(Vector2(float(side) * 0.52 * sin(angle), cos(angle)))
-		draw_polyline(seam, SEAM, 0.045, true)
+	_ball.size = 2.0 * radius * Vector2(1.0 / scale_y, scale_y)
+	_ball.position = position_on_screen - _ball.size * 0.5
